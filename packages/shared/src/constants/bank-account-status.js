@@ -1,0 +1,5 @@
+export const BANK_ACCOUNT_STATUS = Object.freeze({
+  PENDING: 'PENDING',
+  VERIFIED: 'VERIFIED',
+  REJECTED: 'REJECTED',
+});

@@ -1,0 +1,21 @@
+{
+  "name": "courtly",
+  "private": true,
+  "scripts": {
+    "dev": "./scripts/dev.sh",
+    "dev:apps": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "dev:web": "turbo dev --filter=@courtly/web",
+    "dev:owner": "turbo dev --filter=@courtly/owner",
+    "dev:admin": "turbo dev --filter=@courtly/admin",
+    "dev:api": "turbo dev --filter=@courtly/api",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:reset": "docker compose down -v"
+  },
+  "devDependencies": {
+    "turbo": "2.4.4"
+  },
+  "packageManager": "pnpm@9.15.4"
+}

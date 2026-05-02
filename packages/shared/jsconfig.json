@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ESNext",
+    "ignoreDeprecations": "6.0",
+    "checkJs": true
+  },
+  "include": ["src/**/*.js"]
+}

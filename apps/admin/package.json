@@ -1,0 +1,31 @@
+{
+  "name": "@courtly/admin",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3003",
+    "build": "next build",
+    "start": "next start -p 3003",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@courtly/shared": "workspace:*",
+    "@courtly/ui": "workspace:*",
+    "@phosphor-icons/react": "^2.1.10",
+    "@tanstack/react-table": "^8.21.3",
+    "next": "16.2.1",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "socket.io-client": "4.8.1",
+    "zustand": "5.0.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.2.2",
+    "@types/node": "25.6.0",
+    "@types/react": "19.2.14",
+    "postcss": "8.5.1",
+    "tailwindcss": "4.2.2",
+    "typescript": "6.0.2"
+  }
+}

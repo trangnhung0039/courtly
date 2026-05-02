@@ -1,0 +1,5 @@
+export const ADMIN_ACTION = Object.freeze({
+  APPROVE: 'APPROVE',
+  REJECT: 'REJECT',
+  REQUEST_REVISION: 'REQUEST_REVISION',
+});

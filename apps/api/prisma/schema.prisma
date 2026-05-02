@@ -1,0 +1,734 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────
+
+enum UserRole {
+  CUSTOMER
+  OWNER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+  PENDING_VERIFICATION
+}
+
+enum BranchStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+  REJECTED
+  REVISION_REQUESTED
+  DRAFT
+  DELETED
+}
+
+enum CourtStatus {
+  ACTIVE
+  LOCKED
+}
+
+enum BookingType {
+  HOURLY
+  EVENT
+  LONG_TERM
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum SessionStatus {
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  MOMO
+  ZALOPAY
+  VNPAY
+  SHOPEE_PAY
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum ReportReason {
+  WRONG_INFO
+  LOW_QUALITY
+  INAPPROPRIATE
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+enum LoyaltySource {
+  BOOKING
+  REVIEW
+  BIRTHDAY
+  FIRST_BOOKING
+  REDEEM
+  EXPIRED
+  ADMIN_ADJUST
+}
+
+enum CustomerTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum OwnerTier {
+  STARTER
+  PARTNER
+  PREMIUM
+  ELITE
+}
+
+enum OwnerSubscriptionPlan {
+  STARTER
+  PARTNER
+  PREMIUM
+  ELITE
+}
+
+enum VoucherType {
+  PERCENT
+  FIXED
+}
+
+enum VoucherStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+}
+
+enum IdType {
+  CCCD
+  BUSINESS_LICENSE
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVISION_REQUESTED
+}
+
+enum BankAccountStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum OwnerWithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum OwnerWalletTransactionType {
+  BOOKING_EARNING
+  WITHDRAWAL_REQUEST
+  WITHDRAWAL_REJECT
+  SUBSCRIPTION_PURCHASE
+}
+
+// ─── Auth & User ────────────────────────────────────────
+
+model User {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String      @unique @db.VarChar(255)
+  passwordHash  String?     @map("password_hash") @db.VarChar(255)
+  fullName      String      @map("full_name") @db.VarChar(100)
+  phone         String?     @db.VarChar(11)
+  avatarUrl     String?     @map("avatar_url") @db.Text
+  role          UserRole
+  status        UserStatus  @default(ACTIVE)
+  oauthProvider String?     @map("oauth_provider") @db.VarChar(20)
+  oauthId       String?     @map("oauth_id") @db.VarChar(255)
+  dateOfBirth   DateTime?   @map("date_of_birth") @db.Date
+  emailVerified Boolean     @default(false) @map("email_verified")
+  lockReason    String?     @map("lock_reason") @db.Text
+  lockUntil     DateTime?   @map("lock_until") @db.Timestamptz()
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  passwordHistory    PasswordHistory[]
+  branches           Branch[]           @relation("OwnerBranches")
+  reviewedBranches   Branch[]           @relation("BranchReviewer")
+  bookings           Booking[]
+  reviews            Review[]
+  hiddenReviews      Review[]           @relation("ReviewHider")
+  reports            Report[]
+  resolvedReports    Report[]           @relation("ReportResolver")
+  loyaltyPointsLog   LoyaltyPointsLog[]
+  customerTier       CustomerTierRecord?
+  ownerTier          OwnerTierRecord?
+  ownerVerification  OwnerVerification?
+  bankAccounts       BankAccount[]
+  notifications      Notification[]
+  vouchersCreated    Voucher[]
+  maintenanceSlots   MaintenanceSlot[]
+  updatedConfigs     SystemConfig[]
+  ownerSubscriptionPayments Payment[] @relation("OwnerSubscriptionPayments")
+  ownerWalletTransactions   OwnerWalletTransaction[]
+  ownerWithdrawals          OwnerWithdrawal[] @relation("OwnerWithdrawals")
+  reviewedVerifications     OwnerVerification[] @relation("VerificationReviewer")
+  reviewedBankAccounts      BankAccount[]       @relation("BankReviewer")
+  reviewedOwnerWithdrawals  OwnerWithdrawal[] @relation("WithdrawalReviewer")
+
+  @@index([role, status], map: "idx_users_role_status")
+  @@index([oauthProvider, oauthId], map: "idx_users_oauth")
+  @@map("users")
+}
+
+model PasswordHistory {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_password_history_user")
+  @@map("password_history")
+}
+
+// ─── Branch & Court ─────────────────────────────────────
+
+model Branch {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId       String       @map("owner_id") @db.Uuid
+  name          String       @db.VarChar(150)
+  brandName     String?      @map("brand_name") @db.VarChar(150)
+  address       String?      @db.VarChar(255)
+  city          String?      @db.VarChar(50)
+  district      String?      @db.VarChar(50)
+  lat           Decimal?     @db.Decimal(10, 7)
+  lng           Decimal?     @db.Decimal(10, 7)
+  description   String?      @db.Text
+  amenities     Json         @default("[]") @db.JsonB
+  images        String[]     @default([]) @db.Text
+  openingHour   DateTime?    @map("opening_hour") @db.Time()
+  closingHour   DateTime?    @map("closing_hour") @db.Time()
+  slotDuration  Int          @default(60) @map("slot_duration")
+  peakHours     Json         @default("[]") @map("peak_hours") @db.JsonB
+  wizardStep    Int          @default(1) @map("wizard_step")
+  hasBreak      Boolean      @default(false) @map("has_break")
+  breakStart    DateTime?    @map("break_start") @db.Time()
+  breakEnd      DateTime?    @map("break_end") @db.Time()
+  operatingDays Int[]        @map("operating_days")
+  defaultPrice  Int?         @map("default_price")
+  peakPrice     Int?         @map("peak_price")
+  offPeakPrice  Int?         @map("off_peak_price")
+  avgRating     Decimal      @default(0.0) @map("avg_rating") @db.Decimal(2, 1)
+  totalReviews  Int          @default(0) @map("total_reviews")
+  totalBookings Int          @default(0) @map("total_bookings")
+  totalCourts   Int          @default(0) @map("total_courts")
+  status        BranchStatus @default(PENDING)
+  adminNote     String?      @map("admin_note") @db.Text
+  reviewedBy    String?      @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime?    @map("reviewed_at") @db.Timestamptz()
+  contactName   String?      @map("contact_name") @db.VarChar(100)
+  contactPhone  String?      @map("contact_phone") @db.VarChar(11)
+  contactEmail  String?      @map("contact_email") @db.VarChar(255)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  owner    User  @relation("OwnerBranches", fields: [ownerId], references: [id])
+  reviewer User? @relation("BranchReviewer", fields: [reviewedBy], references: [id])
+
+  courts         Court[]
+  branchBranding BranchBranding?
+  bookings       Booking[]
+  reviews        Review[]
+  reports        Report[]
+  vouchers       Voucher[]
+
+  @@index([ownerId], map: "idx_branches_owner")
+  @@index([status], map: "idx_branches_status")
+  @@index([city, district], map: "idx_branches_city_district")
+  @@index([lat, lng], map: "idx_branches_location")
+  @@index([avgRating(sort: Desc)], map: "idx_branches_rating")
+  @@map("branches")
+}
+
+model BranchBranding {
+  branchId         String   @id @map("branch_id") @db.Uuid
+  displayName      String   @map("display_name") @db.VarChar(100)
+  tagline          String?  @db.VarChar(80)
+  brandColor       String?  @map("brand_color") @db.VarChar(7)
+  logoUrl          String?  @map("logo_url") @db.Text
+  bannerUrl        String?  @map("banner_url") @db.Text
+  announcement     String?  @db.Text
+  showRating       Boolean  @default(true) @map("show_rating")
+  showBookingCount Boolean  @default(true) @map("show_booking_count")
+  website          String?  @db.VarChar(255)
+  facebook         String?  @db.VarChar(100)
+  instagram        String?  @db.VarChar(100)
+  phone            String?  @db.VarChar(11)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@map("branch_branding")
+}
+
+model Court {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId    String      @map("branch_id") @db.Uuid
+  name        String      @db.VarChar(50)
+  courtType   String      @map("court_type") @db.VarChar(30)
+  surfaceType String      @map("surface_type") @db.VarChar(30)
+  hasLighting Boolean     @default(false) @map("has_lighting")
+  status      CourtStatus @default(ACTIVE)
+  lockReason  String?     @map("lock_reason") @db.Text
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  bookings         Booking[]
+  maintenanceSlots MaintenanceSlot[]
+  bookingSessions  BookingSession[]
+
+  @@index([branchId], map: "idx_courts_branch")
+  @@index([branchId, status], map: "idx_courts_branch_status")
+  @@map("courts")
+}
+
+model MaintenanceSlot {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courtId   String   @map("court_id") @db.Uuid
+  date      DateTime @db.Date
+  startTime DateTime @map("start_time") @db.Time()
+  endTime   DateTime @map("end_time") @db.Time()
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  court   Court @relation(fields: [courtId], references: [id])
+  creator User  @relation(fields: [createdBy], references: [id])
+
+  @@unique([courtId, date, startTime], map: "uq_maintenance_court_date_time")
+  @@index([courtId, date], map: "idx_maintenance_court_date")
+  @@map("maintenance_slots")
+}
+
+// ─── Booking ────────────────────────────────────────────
+
+model Booking {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId     String        @map("customer_id") @db.Uuid
+  courtId        String        @map("court_id") @db.Uuid
+  branchId       String        @map("branch_id") @db.Uuid
+  bookingType    BookingType   @map("booking_type")
+  date           DateTime?     @db.Date
+  startTime      DateTime      @map("start_time") @db.Time()
+  endTime        DateTime      @map("end_time") @db.Time()
+  totalAmount    Int           @map("total_amount")
+  serviceFee     Int           @default(0) @map("service_fee")
+  discountAmount Int           @default(0) @map("discount_amount")
+  finalAmount    Int           @map("final_amount")
+  voucherId      String?       @map("voucher_id") @db.Uuid
+  pointsUsed     Int           @default(0) @map("points_used")
+  status         BookingStatus @default(PENDING)
+  expiresAt      DateTime?     @map("expires_at") @db.Timestamptz()
+  cancelledAt    DateTime?     @map("cancelled_at") @db.Timestamptz()
+  completedAt    DateTime?     @map("completed_at") @db.Timestamptz()
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  customer User    @relation(fields: [customerId], references: [id])
+  court    Court   @relation(fields: [courtId], references: [id])
+  branch   Branch  @relation(fields: [branchId], references: [id])
+  voucher  Voucher? @relation(fields: [voucherId], references: [id])
+
+  payment                  Payment?
+  review                   Review?
+  eventBooking             EventBooking?
+  longTermBooking          LongTermBooking?
+  bookingSessions          BookingSession[]
+  loyaltyPoints            LoyaltyPointsLog[]
+  voucherUsages            VoucherUsage[]
+  ownerWalletTransaction   OwnerWalletTransaction?
+
+  @@index([customerId], map: "idx_bookings_customer")
+  @@index([courtId, date], map: "idx_bookings_court_date")
+  @@index([branchId], map: "idx_bookings_branch")
+  @@index([status], map: "idx_bookings_status")
+  @@index([expiresAt], map: "idx_bookings_expires")
+  @@map("bookings")
+}
+
+model EventBooking {
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId       String  @unique @map("booking_id") @db.Uuid
+  eventName       String  @map("event_name") @db.VarChar(200)
+  numParticipants Int     @map("num_participants")
+  numCourts       Int     @map("num_courts")
+  description     String? @db.Text
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@map("event_bookings")
+}
+
+model LongTermBooking {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId       String   @unique @map("booking_id") @db.Uuid
+  weekdays        Int[]
+  durationMonths  Int      @map("duration_months")
+  discountPercent Int      @map("discount_percent")
+  startDate       DateTime @map("start_date") @db.Date
+  endDate         DateTime @map("end_date") @db.Date
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@map("long_term_bookings")
+}
+
+model BookingSession {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId String        @map("booking_id") @db.Uuid
+  courtId   String        @map("court_id") @db.Uuid
+  date      DateTime      @db.Date
+  startTime DateTime      @map("start_time") @db.Time()
+  endTime   DateTime      @map("end_time") @db.Time()
+  status    SessionStatus @default(CONFIRMED)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+  court   Court   @relation(fields: [courtId], references: [id])
+
+  @@unique([courtId, date, startTime], map: "uq_session_court_date_time")
+  @@index([bookingId], map: "idx_sessions_booking")
+  @@index([courtId, date], map: "idx_sessions_court_date")
+  @@map("booking_sessions")
+}
+
+// ─── Payment ────────────────────────────────────────────
+
+model Payment {
+  id                    String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId             String?       @unique @map("booking_id") @db.Uuid
+  ownerSubscriptionUserId String?     @map("owner_subscription_user_id") @db.Uuid
+  ownerSubscriptionPlan OwnerSubscriptionPlan? @map("owner_subscription_plan")
+  method                PaymentMethod
+  amount                Int
+  transactionCode       String?       @map("transaction_code") @db.VarChar(50)
+  checkoutInvoiceNumber String?       @unique @map("checkout_invoice_number") @db.VarChar(80)
+  sepayOrderId          String?       @map("sepay_order_id") @db.VarChar(80)
+  status                PaymentStatus @default(PENDING)
+  paidAt                DateTime?     @map("paid_at") @db.Timestamptz()
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  booking               Booking? @relation(fields: [bookingId], references: [id])
+  ownerSubscriptionUser User?    @relation("OwnerSubscriptionPayments", fields: [ownerSubscriptionUserId], references: [id])
+
+  @@index([transactionCode], map: "idx_payments_transaction")
+  @@index([checkoutInvoiceNumber], map: "idx_payments_checkout_invoice")
+  @@index([ownerSubscriptionUserId, status], map: "idx_payments_owner_sub_status")
+  @@map("payments")
+}
+
+// ─── Review & Report ────────────────────────────────────
+
+model Review {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId  String   @unique @map("booking_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  rating     Int      @db.SmallInt
+  comment    String?  @db.VarChar(500)
+  isHidden   Boolean  @default(false) @map("is_hidden")
+  hiddenBy   String?  @map("hidden_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  booking  Booking @relation(fields: [bookingId], references: [id])
+  customer User    @relation(fields: [customerId], references: [id])
+  branch   Branch  @relation(fields: [branchId], references: [id])
+  hider    User?   @relation("ReviewHider", fields: [hiddenBy], references: [id])
+
+  @@index([branchId], map: "idx_reviews_branch")
+  @@index([customerId], map: "idx_reviews_customer")
+  @@map("reviews")
+}
+
+model Report {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId    String       @map("branch_id") @db.Uuid
+  customerId  String       @map("customer_id") @db.Uuid
+  reason      ReportReason
+  description String?      @db.Text
+  status      ReportStatus @default(PENDING)
+  resolvedBy  String?      @map("resolved_by") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+
+  branch   Branch @relation(fields: [branchId], references: [id])
+  customer User   @relation(fields: [customerId], references: [id])
+  resolver User?  @relation("ReportResolver", fields: [resolvedBy], references: [id])
+
+  @@index([branchId], map: "idx_reports_branch")
+  @@index([status], map: "idx_reports_status")
+  @@map("reports")
+}
+
+// ─── Loyalty & Tier ─────────────────────────────────────
+
+model LoyaltyPointsLog {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  points    Int
+  source    LoyaltySource
+  bookingId String?      @map("booking_id") @db.Uuid
+  note      String?      @db.Text
+  expiresAt DateTime?    @map("expires_at") @db.Timestamptz()
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+
+  user    User     @relation(fields: [userId], references: [id])
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@index([userId], map: "idx_loyalty_user")
+  @@index([expiresAt], map: "idx_loyalty_expires")
+  @@map("loyalty_points_log")
+}
+
+model CustomerTierRecord {
+  userId           String       @id @map("user_id") @db.Uuid
+  tier             CustomerTier @default(BRONZE)
+  totalPoints      Int          @default(0) @map("total_points")
+  activePoints     Int          @default(0) @map("active_points")
+  reputationScore  Int          @default(100) @map("reputation_score")
+  onTimeRate       Decimal      @default(100.00) @map("on_time_rate") @db.Decimal(5, 2)
+  cancellationRate Decimal      @default(0.00) @map("cancellation_rate") @db.Decimal(5, 2)
+  totalCompleted   Int          @default(0) @map("total_completed")
+  totalReviews     Int          @default(0) @map("total_reviews")
+  badges           String[]     @default([]) @db.Text
+  updatedAt        DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("customer_tiers")
+}
+
+model OwnerTierRecord {
+  userId           String                @id @map("user_id") @db.Uuid
+  tier             OwnerTier             @default(STARTER)
+  monthlyBookings  Int                   @default(0) @map("monthly_bookings")
+  avgRating        Decimal               @default(0.0) @map("avg_rating") @db.Decimal(2, 1)
+  fillRate         Decimal               @default(0.00) @map("fill_rate") @db.Decimal(5, 2)
+  cancellationRate Decimal               @default(0.00) @map("cancellation_rate") @db.Decimal(5, 2)
+  responseRate     Decimal               @default(0.00) @map("response_rate") @db.Decimal(5, 2)
+  isGraceMonth     Boolean               @default(false) @map("is_grace_month")
+  feePercent       Decimal               @default(10.00) @map("fee_percent") @db.Decimal(4, 2)
+  subscriptionPlan OwnerSubscriptionPlan @default(STARTER) @map("subscription_plan")
+  subscriptionFee  Int                   @default(0) @map("subscription_fee")
+  updatedAt        DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("owner_tiers")
+}
+
+// ─── Voucher ────────────────────────────────────────────
+
+model Voucher {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code           String        @unique @db.VarChar(20)
+  name           String        @db.VarChar(100)
+  description    String?       @db.Text
+  type           VoucherType
+  value          Int
+  minOrderAmount Int           @default(0) @map("min_order_amount")
+  maxUses        Int?          @map("max_uses")
+  usesPerUser    Int           @default(1) @map("uses_per_user")
+  currentUses    Int           @default(0) @map("current_uses")
+  targetTiers    String[]      @default([]) @map("target_tiers") @db.Text
+  branchId       String?       @map("branch_id") @db.Uuid
+  createdBy      String        @map("created_by") @db.Uuid
+  maxDiscount    Int?          @map("max_discount")
+  autoApply      Boolean       @default(false) @map("auto_apply")
+  combinable     Boolean       @default(false)
+  applicableBranchIds String[] @default([]) @map("applicable_branch_ids") @db.Uuid
+  startDate      DateTime      @map("start_date") @db.Date
+  endDate        DateTime      @map("end_date") @db.Date
+  status         VoucherStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  branch  Branch? @relation(fields: [branchId], references: [id])
+  creator User    @relation(fields: [createdBy], references: [id])
+
+  bookings Booking[]
+  usages   VoucherUsage[]
+
+  @@index([branchId], map: "idx_vouchers_branch")
+  @@index([status, startDate, endDate], map: "idx_vouchers_status_dates")
+  @@map("vouchers")
+}
+
+model VoucherUsage {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  voucherId      String   @map("voucher_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  bookingId      String   @map("booking_id") @db.Uuid
+  discountAmount Int      @map("discount_amount")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  voucher Voucher @relation(fields: [voucherId], references: [id])
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([voucherId, userId], map: "idx_usage_voucher_user")
+  @@map("voucher_usages")
+}
+
+// ─── Verification & Approval ────────────────────────────
+
+model OwnerVerification {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId            String             @unique @map("owner_id") @db.Uuid
+  ownerName          String             @map("owner_name") @db.VarChar(100)
+  phone              String             @db.VarChar(11)
+  email              String             @db.VarChar(255)
+  branchName         String             @map("branch_name") @db.VarChar(150)
+  address            String             @db.VarChar(255)
+  district           String             @db.VarChar(50)
+  city               String             @db.VarChar(50)
+  googleMapsLink     String             @map("google_maps_link") @db.VarChar(500)
+  idType             IdType             @map("id_type")
+  idCardNumber       String             @map("id_card_number") @db.VarChar(20)
+  idCardIssuedDate   DateTime           @map("id_card_issued_date") @db.Date
+  idCardIssuedPlace  String             @map("id_card_issued_place") @db.VarChar(100)
+  idCardFrontUrl     String             @map("id_card_front_url") @db.Text
+  idCardBackUrl      String             @map("id_card_back_url") @db.Text
+  courtPhotoOverview String             @map("court_photo_overview") @db.Text
+  courtPhotoSignage  String             @map("court_photo_signage") @db.Text
+  courtPhotoPlaying  String             @map("court_photo_playing") @db.Text
+  courtPhotoExterior String             @map("court_photo_exterior") @db.Text
+  agreedTerms        Boolean            @map("agreed_terms")
+  agreedAccuracy     Boolean            @map("agreed_accuracy")
+  status             VerificationStatus @default(PENDING)
+  adminNote          String?            @map("admin_note") @db.Text
+  reviewedBy         String?            @map("reviewed_by") @db.Uuid
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt          DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+  reviewedAt         DateTime?          @map("reviewed_at") @db.Timestamptz()
+
+  owner    User  @relation(fields: [ownerId], references: [id])
+  reviewer User? @relation("VerificationReviewer", fields: [reviewedBy], references: [id])
+
+  @@map("owner_verifications")
+}
+
+model BankAccount {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId       String            @map("owner_id") @db.Uuid
+  bankName      String            @map("bank_name") @db.VarChar(100)
+  accountNumber String            @map("account_number") @db.VarChar(19)
+  accountHolder String            @map("account_holder") @db.VarChar(100)
+  status        BankAccountStatus @default(PENDING)
+  adminNote     String?           @map("admin_note") @db.Text
+  reviewedBy    String?           @map("reviewed_by") @db.Uuid
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz()
+  verifiedAt    DateTime?         @map("verified_at") @db.Timestamptz()
+
+  owner        User               @relation(fields: [ownerId], references: [id])
+  reviewer     User?              @relation("BankReviewer", fields: [reviewedBy], references: [id])
+  withdrawals  OwnerWithdrawal[]
+
+  @@index([ownerId, status], map: "idx_bank_owner_status")
+  @@map("bank_accounts")
+}
+
+// ─── Notification ───────────────────────────────────────
+
+model OwnerWalletTransaction {
+  id            String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId       String                     @map("owner_id") @db.Uuid
+  type          OwnerWalletTransactionType
+  amount        Int
+  bookingId     String?                    @unique @map("booking_id") @db.Uuid
+  withdrawalId  String?                    @unique @map("withdrawal_id") @db.Uuid
+  note          String?                    @db.Text
+  createdAt     DateTime                   @default(now()) @map("created_at") @db.Timestamptz()
+
+  owner         User                       @relation(fields: [ownerId], references: [id])
+  booking       Booking?                   @relation(fields: [bookingId], references: [id])
+  withdrawal    OwnerWithdrawal?           @relation(fields: [withdrawalId], references: [id])
+
+  @@index([ownerId, createdAt(sort: Desc)], map: "idx_owner_wallet_owner_created")
+  @@index([ownerId, type], map: "idx_owner_wallet_owner_type")
+  @@map("owner_wallet_transactions")
+}
+
+model OwnerWithdrawal {
+  id                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId            String                @map("owner_id") @db.Uuid
+  bankAccountId      String                @map("bank_account_id") @db.Uuid
+  amount             Int
+  status             OwnerWithdrawalStatus @default(PENDING)
+  note               String?               @db.Text
+  adminNote          String?               @map("admin_note") @db.Text
+  reviewedBy         String?               @map("reviewed_by") @db.Uuid
+  reviewedAt         DateTime?             @map("reviewed_at") @db.Timestamptz()
+  createdAt          DateTime              @default(now()) @map("created_at") @db.Timestamptz()
+
+  owner              User                  @relation("OwnerWithdrawals", fields: [ownerId], references: [id])
+  bankAccount        BankAccount           @relation(fields: [bankAccountId], references: [id])
+  reviewer           User?                 @relation("WithdrawalReviewer", fields: [reviewedBy], references: [id])
+  walletTransaction  OwnerWalletTransaction?
+
+  @@index([ownerId, status, createdAt(sort: Desc)], map: "idx_owner_withdrawals_owner_status_created")
+  @@map("owner_withdrawals")
+}
+
+model Notification {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  type      String   @db.VarChar(50)
+  title     String   @db.VarChar(200)
+  message   String   @db.Text
+  data      Json?    @db.JsonB
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)], map: "idx_notifications_user")
+  @@index([userId], map: "idx_notifications_unread")
+  @@map("notifications")
+}
+
+// ─── System Config ──────────────────────────────────────
+
+model SystemConfig {
+  key       String   @id @db.VarChar(100)
+  value     Json     @db.JsonB
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  updater User? @relation(fields: [updatedBy], references: [id])
+
+  @@map("system_configs")
+}

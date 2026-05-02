@@ -1,0 +1,560 @@
+// Courtly — Badminton Court Booking Platform
+// Import vào https://dbdiagram.io
+
+// ─── Enums ──────────────────────────────────────────────
+
+Enum UserRole {
+  CUSTOMER
+  OWNER
+  ADMIN
+}
+
+Enum UserStatus {
+  ACTIVE
+  LOCKED
+  PENDING_VERIFICATION
+}
+
+Enum BranchStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  REVISION_REQUESTED
+  DRAFT
+  DELETED
+}
+
+Enum CourtStatus {
+  ACTIVE
+  LOCKED
+}
+
+Enum BookingType {
+  HOURLY
+  EVENT
+  LONG_TERM
+}
+
+Enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+Enum SessionStatus {
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+Enum PaymentMethod {
+  BANK_TRANSFER
+  MOMO
+  ZALOPAY
+  VNPAY
+  SHOPEE_PAY
+}
+
+Enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+Enum ReportReason {
+  WRONG_INFO
+  LOW_QUALITY
+  INAPPROPRIATE
+  OTHER
+}
+
+Enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+Enum LoyaltySource {
+  BOOKING
+  REVIEW
+  BIRTHDAY
+  FIRST_BOOKING
+  REDEEM
+  EXPIRED
+  ADMIN_ADJUST
+}
+
+Enum CustomerTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+Enum OwnerTier {
+  STARTER
+  PARTNER
+  PREMIUM
+  ELITE
+}
+
+Enum OwnerSubscriptionPlan {
+  STARTER
+  PARTNER
+  PREMIUM
+  ELITE
+}
+
+Enum VoucherType {
+  PERCENT
+  FIXED
+}
+
+Enum VoucherStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+}
+
+Enum IdType {
+  CCCD
+  BUSINESS_LICENSE
+}
+
+Enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVISION_REQUESTED
+}
+
+Enum BankAccountStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+// ─── Auth & User ────────────────────────────────────────
+
+Table users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  email varchar(255) [unique, not null]
+  password_hash varchar(255)
+  full_name varchar(100) [not null]
+  phone varchar(11)
+  avatar_url text
+  role UserRole [not null]
+  status UserStatus [not null, default: 'ACTIVE']
+  oauth_provider varchar(20)
+  oauth_id varchar(255)
+  date_of_birth date
+  email_verified boolean [not null, default: false]
+  lock_reason text
+  lock_until timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (role, status) [name: 'idx_users_role_status']
+    (oauth_provider, oauth_id) [name: 'idx_users_oauth']
+  }
+}
+
+Table password_history {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id]
+  password_hash varchar(255) [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, created_at) [name: 'idx_password_history_user']
+  }
+}
+
+// ─── Branch & Court ─────────────────────────────────────
+
+Table branches {
+  id uuid [pk, default: `gen_random_uuid()`]
+  owner_id uuid [not null, ref: > users.id]
+  name varchar(150) [not null]
+  brand_name varchar(150)
+  address varchar(255) [not null]
+  city varchar(50) [not null]
+  district varchar(50) [not null]
+  lat decimal(10,7)
+  lng decimal(10,7)
+  description text
+  amenities jsonb [not null, default: '[]']
+  images "text[]" [not null, default: '{}']
+  opening_hour time [not null]
+  closing_hour time [not null]
+  has_break boolean [not null, default: false]
+  break_start time
+  break_end time
+  operating_days "int[]" [not null]
+  default_price int [not null, note: 'VND/hour']
+  peak_price int
+  off_peak_price int
+  avg_rating decimal(2,1) [not null, default: 0.0]
+  total_reviews int [not null, default: 0]
+  total_bookings int [not null, default: 0]
+  total_courts int [not null, default: 0]
+  status BranchStatus [not null, default: 'PENDING']
+  admin_note text
+  reviewed_by uuid [ref: > users.id]
+  reviewed_at timestamptz
+  contact_name varchar(100) [not null]
+  contact_phone varchar(11) [not null]
+  contact_email varchar(255) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    owner_id [name: 'idx_branches_owner']
+    status [name: 'idx_branches_status']
+    (city, district) [name: 'idx_branches_city_district']
+    (lat, lng) [name: 'idx_branches_location']
+    avg_rating [name: 'idx_branches_rating']
+  }
+}
+
+Table branch_branding {
+  branch_id uuid [pk, ref: - branches.id]
+  display_name varchar(100) [not null]
+  tagline varchar(80)
+  brand_color varchar(7)
+  logo_url text
+  banner_url text
+  announcement text
+  show_rating boolean [not null, default: true]
+  show_booking_count boolean [not null, default: true]
+  website varchar(255)
+  facebook varchar(100)
+  instagram varchar(100)
+  phone varchar(11)
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table courts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  branch_id uuid [not null, ref: > branches.id]
+  name varchar(50) [not null]
+  court_type varchar(30) [not null]
+  surface_type varchar(30) [not null]
+  has_lighting boolean [not null, default: false]
+  status CourtStatus [not null, default: 'ACTIVE']
+  lock_reason text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    branch_id [name: 'idx_courts_branch']
+    (branch_id, status) [name: 'idx_courts_branch_status']
+  }
+}
+
+Table maintenance_slots {
+  id uuid [pk, default: `gen_random_uuid()`]
+  court_id uuid [not null, ref: > courts.id]
+  date date [not null]
+  start_time time [not null]
+  end_time time [not null]
+  created_by uuid [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (court_id, date) [name: 'idx_maintenance_court_date']
+    (court_id, date, start_time) [unique, name: 'uq_maintenance_court_date_time']
+  }
+}
+
+// ─── Booking ────────────────────────────────────────────
+
+Table bookings {
+  id uuid [pk, default: `gen_random_uuid()`]
+  customer_id uuid [not null, ref: > users.id]
+  court_id uuid [not null, ref: > courts.id]
+  branch_id uuid [not null, ref: > branches.id]
+  booking_type BookingType [not null]
+  date date [note: 'NULL for LONG_TERM']
+  start_time time [not null]
+  end_time time [not null]
+  total_amount int [not null, note: 'VND']
+  service_fee int [not null, default: 0]
+  discount_amount int [not null, default: 0]
+  final_amount int [not null, note: 'VND actual paid']
+  voucher_id uuid [ref: > vouchers.id]
+  points_used int [not null, default: 0]
+  status BookingStatus [not null, default: 'PENDING']
+  expires_at timestamptz [note: 'PENDING + 10 min']
+  cancelled_at timestamptz
+  completed_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    customer_id [name: 'idx_bookings_customer']
+    (court_id, date) [name: 'idx_bookings_court_date']
+    branch_id [name: 'idx_bookings_branch']
+    status [name: 'idx_bookings_status']
+    expires_at [name: 'idx_bookings_expires']
+  }
+}
+
+Table event_bookings {
+  id uuid [pk, default: `gen_random_uuid()`]
+  booking_id uuid [unique, not null, ref: - bookings.id]
+  event_name varchar(200) [not null]
+  num_participants int [not null]
+  num_courts int [not null]
+  description text
+}
+
+Table long_term_bookings {
+  id uuid [pk, default: `gen_random_uuid()`]
+  booking_id uuid [unique, not null, ref: - bookings.id]
+  weekdays "int[]" [not null]
+  duration_months int [not null]
+  discount_percent int [not null]
+  start_date date [not null]
+  end_date date [not null]
+}
+
+Table booking_sessions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  booking_id uuid [not null, ref: > bookings.id]
+  court_id uuid [not null, ref: > courts.id]
+  date date [not null]
+  start_time time [not null]
+  end_time time [not null]
+  status SessionStatus [not null, default: 'CONFIRMED']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    booking_id [name: 'idx_sessions_booking']
+    (court_id, date) [name: 'idx_sessions_court_date']
+    (court_id, date, start_time) [unique, name: 'uq_session_court_date_time']
+  }
+}
+
+// ─── Payment ────────────────────────────────────────────
+
+Table payments {
+  id uuid [pk, default: `gen_random_uuid()`]
+  booking_id uuid [unique, not null, ref: - bookings.id]
+  method PaymentMethod [not null]
+  amount int [not null, note: 'VND']
+  transaction_code varchar(50)
+  checkout_invoice_number varchar(80) [unique]
+  sepay_order_id varchar(80)
+  status PaymentStatus [not null, default: 'PENDING']
+  paid_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    transaction_code [name: 'idx_payments_transaction']
+    checkout_invoice_number [name: 'idx_payments_checkout_invoice']
+  }
+}
+
+// ─── Review & Report ────────────────────────────────────
+
+Table reviews {
+  id uuid [pk, default: `gen_random_uuid()`]
+  booking_id uuid [unique, not null, ref: - bookings.id]
+  customer_id uuid [not null, ref: > users.id]
+  branch_id uuid [not null, ref: > branches.id]
+  rating smallint [not null, note: '1-5']
+  comment varchar(500)
+  is_hidden boolean [not null, default: false]
+  hidden_by uuid [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    branch_id [name: 'idx_reviews_branch']
+    customer_id [name: 'idx_reviews_customer']
+  }
+}
+
+Table reports {
+  id uuid [pk, default: `gen_random_uuid()`]
+  branch_id uuid [not null, ref: > branches.id]
+  customer_id uuid [not null, ref: > users.id]
+  reason ReportReason [not null]
+  description text
+  status ReportStatus [not null, default: 'PENDING']
+  resolved_by uuid [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    branch_id [name: 'idx_reports_branch']
+    status [name: 'idx_reports_status']
+  }
+}
+
+// ─── Loyalty & Tier ─────────────────────────────────────
+
+Table loyalty_points_log {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id]
+  points int [not null, note: 'positive=earn, negative=spend']
+  source LoyaltySource [not null]
+  booking_id uuid [ref: > bookings.id]
+  note text
+  expires_at timestamptz [note: '12 months from earn']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    user_id [name: 'idx_loyalty_user']
+    expires_at [name: 'idx_loyalty_expires']
+  }
+}
+
+Table customer_tiers {
+  user_id uuid [pk, ref: - users.id]
+  tier CustomerTier [not null, default: 'BRONZE']
+  total_points int [not null, default: 0]
+  active_points int [not null, default: 0]
+  reputation_score int [not null, default: 100, note: '0-100']
+  on_time_rate decimal(5,2) [not null, default: 100.00]
+  cancellation_rate decimal(5,2) [not null, default: 0.00]
+  total_completed int [not null, default: 0]
+  total_reviews int [not null, default: 0]
+  badges "text[]" [not null, default: '{}']
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table owner_tiers {
+  user_id uuid [pk, ref: - users.id]
+  tier OwnerTier [not null, default: 'STARTER']
+  monthly_bookings int [not null, default: 0]
+  avg_rating decimal(2,1) [not null, default: 0.0]
+  fill_rate decimal(5,2) [not null, default: 0.00]
+  cancellation_rate decimal(5,2) [not null, default: 0.00]
+  response_rate decimal(5,2) [not null, default: 0.00]
+  is_grace_month boolean [not null, default: false]
+  fee_percent decimal(4,2) [not null, default: 10.00]
+  subscription_plan OwnerSubscriptionPlan [not null, default: 'STARTER']
+  subscription_fee int [not null, default: 0, note: 'VND/month']
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+// ─── Voucher ────────────────────────────────────────────
+
+Table vouchers {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(20) [unique, not null]
+  name varchar(100) [not null]
+  description text
+  type VoucherType [not null]
+  value int [not null, note: '% or VND']
+  min_order_amount int [not null, default: 0]
+  max_uses int [note: 'NULL = unlimited']
+  uses_per_user int [not null, default: 1]
+  current_uses int [not null, default: 0]
+  target_tiers "text[]" [not null, default: '{}']
+  branch_id uuid [ref: > branches.id]
+  created_by uuid [not null, ref: > users.id]
+  max_discount int [note: 'VND cap for PERCENT type']
+  auto_apply boolean [not null, default: false]
+  combinable boolean [not null, default: false]
+  start_date date [not null]
+  end_date date [not null]
+  status VoucherStatus [not null, default: 'ACTIVE']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    branch_id [name: 'idx_vouchers_branch']
+    (status, start_date, end_date) [name: 'idx_vouchers_status_dates']
+  }
+}
+
+Table voucher_usages {
+  id uuid [pk, default: `gen_random_uuid()`]
+  voucher_id uuid [not null, ref: > vouchers.id]
+  user_id uuid [not null]
+  booking_id uuid [not null, ref: > bookings.id]
+  discount_amount int [not null, note: 'VND']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (voucher_id, user_id) [name: 'idx_usage_voucher_user']
+  }
+}
+
+// ─── Verification & Approval ────────────────────────────
+
+Table owner_verifications {
+  id uuid [pk, default: `gen_random_uuid()`]
+  owner_id uuid [unique, not null, ref: - users.id]
+  owner_name varchar(100) [not null]
+  phone varchar(11) [not null]
+  email varchar(255) [not null]
+  branch_name varchar(150) [not null]
+  address varchar(255) [not null]
+  district varchar(50) [not null]
+  city varchar(50) [not null]
+  google_maps_link varchar(500) [not null]
+  id_type IdType [not null]
+  id_card_number varchar(12) [not null]
+  id_card_issued_date date [not null]
+  id_card_issued_place varchar(100) [not null]
+  id_card_front_url text [not null]
+  id_card_back_url text [not null]
+  court_photo_overview text [not null]
+  court_photo_signage text [not null]
+  court_photo_playing text [not null]
+  court_photo_exterior text [not null]
+  agreed_terms boolean [not null]
+  agreed_accuracy boolean [not null]
+  status VerificationStatus [not null, default: 'PENDING']
+  admin_note text
+  reviewed_by uuid [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  reviewed_at timestamptz
+}
+
+Table bank_accounts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  owner_id uuid [not null, ref: > users.id]
+  bank_name varchar(100) [not null]
+  account_number varchar(19) [not null]
+  account_holder varchar(100) [not null]
+  status BankAccountStatus [not null, default: 'PENDING']
+  admin_note text
+  reviewed_by uuid [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  verified_at timestamptz
+
+  indexes {
+    (owner_id, status) [name: 'idx_bank_owner_status']
+  }
+}
+
+// ─── Notification ───────────────────────────────────────
+
+Table notifications {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id]
+  type varchar(50) [not null]
+  title varchar(200) [not null]
+  message text [not null]
+  data jsonb
+  is_read boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, created_at) [name: 'idx_notifications_user']
+    user_id [name: 'idx_notifications_unread']
+  }
+}
+
+// ─── System Config ──────────────────────────────────────
+
+Table system_configs {
+  key varchar(100) [pk]
+  value jsonb [not null]
+  updated_by uuid [ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+}

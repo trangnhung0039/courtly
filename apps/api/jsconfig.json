@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ESNext",
+    "ignoreDeprecations": "6.0",
+    "checkJs": true,
+    "maxNodeModuleJsDepth": 0,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@courtly/shared": ["../../packages/shared/src/index.js"],
+      "@courtly/shared/constants": ["../../packages/shared/src/constants/index.js"],
+      "@courtly/shared/schemas": ["../../packages/shared/src/schemas/index.js"],
+      "@courtly/shared/validation": ["../../packages/shared/src/validation/index.js"]
+    }
+  },
+  "include": ["src/**/*.js", "src/**/*.d.ts"],
+  "exclude": ["node_modules"]
+}
