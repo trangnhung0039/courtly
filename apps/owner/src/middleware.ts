@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 
 const AUTH_PAGES = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
 
-export function proxy(request: NextRequest) {
+export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasRefreshToken = request.cookies.has('courtly_rt_owner');
 

@@ -29,4 +29,4 @@ Write-Host "Pushing schema to database..."
 pnpm --filter @courtly/api db:push
 
 Write-Host "Starting all apps..."
-pnpm dev
+pnpm dev:apps

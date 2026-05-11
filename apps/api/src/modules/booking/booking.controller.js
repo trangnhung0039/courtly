@@ -46,11 +46,12 @@ export async function cancelBooking(req, res, next) {
 
 export async function submitBookingReview(req, res, next) {
   try {
-    const { rating, comment } = req.body;
+    const { rating, comment, images } = req.body;
     const data = await reviewService.createReview(req.user.sub, {
       booking_id: req.params.id,
       rating,
       comment,
+      images,
     });
     res.status(201).json({ data });
   } catch (err) {

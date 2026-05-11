@@ -1,0 +1,690 @@
+//// ------------------------------------------------------
+//// THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+//// ------------------------------------------------------
+
+Table users {
+  id String [pk]
+  email String [unique, not null]
+  passwordHash String
+  fullName String [not null]
+  phone String
+  avatarUrl String
+  role UserRole [not null]
+  status UserStatus [not null, default: 'ACTIVE']
+  oauthProvider String
+  oauthId String
+  dateOfBirth DateTime
+  emailVerified Boolean [not null, default: false]
+  lockReason String
+  lockUntil DateTime
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+  passwordHistory password_history [not null]
+  branches branches [not null]
+  reviewedBranches branches [not null]
+  bookings bookings [not null]
+  reviews reviews [not null]
+  hiddenReviews reviews [not null]
+  reports reports [not null]
+  resolvedReports reports [not null]
+  loyaltyPointsLog loyalty_points_log [not null]
+  customerTier customer_tiers
+  ownerTier owner_tiers
+  ownerVerification owner_verifications
+  bankAccounts bank_accounts [not null]
+  notifications notifications [not null]
+  vouchersCreated vouchers [not null]
+  maintenanceSlots maintenance_slots [not null]
+  updatedConfigs system_configs [not null]
+  ownerSubscriptionPayments payments [not null]
+  ownerWalletTransactions owner_wallet_transactions [not null]
+  ownerWithdrawals owner_withdrawals [not null]
+  reviewedVerifications owner_verifications [not null]
+  reviewedBankAccounts bank_accounts [not null]
+  reviewedOwnerWithdrawals owner_withdrawals [not null]
+}
+
+Table password_history {
+  id String [pk]
+  userId String [not null]
+  passwordHash String [not null]
+  createdAt DateTime [default: `now()`, not null]
+  user users [not null]
+}
+
+Table branches {
+  id String [pk]
+  ownerId String [not null]
+  name String [not null]
+  brandName String
+  address String
+  city String
+  district String
+  lat Decimal
+  lng Decimal
+  description String
+  amenities Json [not null, default: '[]']
+  images String[] [not null]
+  openingHour DateTime
+  closingHour DateTime
+  slotDuration Int [not null, default: 60]
+  peakHours Json [not null, default: '[]']
+  wizardStep Int [not null, default: 1]
+  hasBreak Boolean [not null, default: false]
+  breakStart DateTime
+  breakEnd DateTime
+  operatingDays Int[] [not null]
+  defaultPrice Int
+  peakPrice Int
+  offPeakPrice Int
+  avgRating Decimal [not null, default: 0]
+  totalReviews Int [not null, default: 0]
+  totalBookings Int [not null, default: 0]
+  totalCourts Int [not null, default: 0]
+  status BranchStatus [not null, default: 'PENDING']
+  adminNote String
+  reviewedBy String
+  reviewedAt DateTime
+  contactName String
+  contactPhone String
+  contactEmail String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+  owner users [not null]
+  reviewer users
+  courts courts [not null]
+  branchBranding branch_branding
+  bookings bookings [not null]
+  reviews reviews [not null]
+  reports reports [not null]
+  vouchers vouchers [not null]
+}
+
+Table branch_branding {
+  branchId String [pk]
+  displayName String [not null]
+  tagline String
+  brandColor String
+  logoUrl String
+  bannerUrl String
+  announcement String
+  showRating Boolean [not null, default: true]
+  showBookingCount Boolean [not null, default: true]
+  website String
+  facebook String
+  instagram String
+  phone String
+  updatedAt DateTime [default: `now()`, not null]
+  branch branches [not null]
+}
+
+Table courts {
+  id String [pk]
+  branchId String [not null]
+  name String [not null]
+  courtType String [not null]
+  surfaceType String [not null]
+  hasLighting Boolean [not null, default: false]
+  status CourtStatus [not null, default: 'ACTIVE']
+  lockReason String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+  branch branches [not null]
+  bookings bookings [not null]
+  maintenanceSlots maintenance_slots [not null]
+  bookingSessions booking_sessions [not null]
+}
+
+Table maintenance_slots {
+  id String [pk]
+  courtId String [not null]
+  date DateTime [not null]
+  startTime DateTime [not null]
+  endTime DateTime [not null]
+  createdBy String [not null]
+  createdAt DateTime [default: `now()`, not null]
+  court courts [not null]
+  creator users [not null]
+
+  indexes {
+    (courtId, date, startTime) [unique]
+  }
+}
+
+Table bookings {
+  id String [pk]
+  customerId String [not null]
+  courtId String [not null]
+  branchId String [not null]
+  bookingType BookingType [not null]
+  date DateTime
+  startTime DateTime [not null]
+  endTime DateTime [not null]
+  totalAmount Int [not null]
+  serviceFee Int [not null, default: 0]
+  discountAmount Int [not null, default: 0]
+  finalAmount Int [not null]
+  voucherId String
+  pointsUsed Int [not null, default: 0]
+  status BookingStatus [not null, default: 'PENDING']
+  expiresAt DateTime
+  cancelledAt DateTime
+  completedAt DateTime
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+  customer users [not null]
+  court courts [not null]
+  branch branches [not null]
+  voucher vouchers
+  payment payments
+  review reviews
+  eventBooking event_bookings
+  longTermBooking long_term_bookings
+  bookingSessions booking_sessions [not null]
+  loyaltyPoints loyalty_points_log [not null]
+  voucherUsages voucher_usages [not null]
+  ownerWalletTransaction owner_wallet_transactions
+}
+
+Table event_bookings {
+  id String [pk]
+  bookingId String [unique, not null]
+  eventName String [not null]
+  numParticipants Int [not null]
+  numCourts Int [not null]
+  description String
+  booking bookings [not null]
+}
+
+Table long_term_bookings {
+  id String [pk]
+  bookingId String [unique, not null]
+  weekdays Int[] [not null]
+  durationMonths Int [not null]
+  discountPercent Int [not null]
+  startDate DateTime [not null]
+  endDate DateTime [not null]
+  booking bookings [not null]
+}
+
+Table booking_sessions {
+  id String [pk]
+  bookingId String [not null]
+  courtId String [not null]
+  date DateTime [not null]
+  startTime DateTime [not null]
+  endTime DateTime [not null]
+  status SessionStatus [not null, default: 'CONFIRMED']
+  createdAt DateTime [default: `now()`, not null]
+  booking bookings [not null]
+  court courts [not null]
+
+  indexes {
+    (courtId, date, startTime) [unique]
+  }
+}
+
+Table payments {
+  id String [pk]
+  bookingId String [unique]
+  ownerSubscriptionUserId String
+  ownerSubscriptionPlan OwnerSubscriptionPlan
+  method PaymentMethod [not null]
+  amount Int [not null]
+  transactionCode String
+  checkoutInvoiceNumber String [unique]
+  sepayOrderId String
+  status PaymentStatus [not null, default: 'PENDING']
+  paidAt DateTime
+  createdAt DateTime [default: `now()`, not null]
+  booking bookings
+  ownerSubscriptionUser users
+}
+
+Table reviews {
+  id String [pk]
+  bookingId String [unique, not null]
+  customerId String [not null]
+  branchId String [not null]
+  rating Int [not null]
+  comment String
+  images String[] [not null]
+  isHidden Boolean [not null, default: false]
+  hiddenBy String
+  createdAt DateTime [default: `now()`, not null]
+  booking bookings [not null]
+  customer users [not null]
+  branch branches [not null]
+  hider users
+}
+
+Table reports {
+  id String [pk]
+  branchId String [not null]
+  customerId String [not null]
+  reason ReportReason [not null]
+  description String
+  status ReportStatus [not null, default: 'PENDING']
+  resolvedBy String
+  createdAt DateTime [default: `now()`, not null]
+  branch branches [not null]
+  customer users [not null]
+  resolver users
+}
+
+Table loyalty_points_log {
+  id String [pk]
+  userId String [not null]
+  points Int [not null]
+  source LoyaltySource [not null]
+  bookingId String
+  note String
+  expiresAt DateTime
+  createdAt DateTime [default: `now()`, not null]
+  user users [not null]
+  booking bookings
+}
+
+Table customer_tiers {
+  userId String [pk]
+  tier CustomerTier [not null, default: 'BRONZE']
+  totalPoints Int [not null, default: 0]
+  activePoints Int [not null, default: 0]
+  reputationScore Int [not null, default: 100]
+  onTimeRate Decimal [not null, default: 100]
+  cancellationRate Decimal [not null, default: 0]
+  totalCompleted Int [not null, default: 0]
+  totalReviews Int [not null, default: 0]
+  badges String[] [not null]
+  updatedAt DateTime [default: `now()`, not null]
+  user users [not null]
+}
+
+Table owner_tiers {
+  userId String [pk]
+  tier OwnerTier [not null, default: 'STARTER']
+  monthlyBookings Int [not null, default: 0]
+  avgRating Decimal [not null, default: 0]
+  fillRate Decimal [not null, default: 0]
+  cancellationRate Decimal [not null, default: 0]
+  responseRate Decimal [not null, default: 0]
+  isGraceMonth Boolean [not null, default: false]
+  feePercent Decimal [not null, default: 10]
+  subscriptionPlan OwnerSubscriptionPlan [not null, default: 'STARTER']
+  subscriptionFee Int [not null, default: 0]
+  updatedAt DateTime [default: `now()`, not null]
+  user users [not null]
+}
+
+Table vouchers {
+  id String [pk]
+  code String [unique, not null]
+  name String [not null]
+  description String
+  type VoucherType [not null]
+  value Int [not null]
+  minOrderAmount Int [not null, default: 0]
+  maxUses Int
+  usesPerUser Int [not null, default: 1]
+  currentUses Int [not null, default: 0]
+  targetTiers String[] [not null]
+  branchId String
+  createdBy String [not null]
+  maxDiscount Int
+  autoApply Boolean [not null, default: false]
+  combinable Boolean [not null, default: false]
+  applicableBranchIds String[] [not null]
+  startDate DateTime [not null]
+  endDate DateTime [not null]
+  status VoucherStatus [not null, default: 'ACTIVE']
+  createdAt DateTime [default: `now()`, not null]
+  branch branches
+  creator users [not null]
+  bookings bookings [not null]
+  usages voucher_usages [not null]
+}
+
+Table voucher_usages {
+  id String [pk]
+  voucherId String [not null]
+  userId String [not null]
+  bookingId String [not null]
+  discountAmount Int [not null]
+  createdAt DateTime [default: `now()`, not null]
+  voucher vouchers [not null]
+  booking bookings [not null]
+}
+
+Table owner_verifications {
+  id String [pk]
+  ownerId String [unique, not null]
+  ownerName String [not null]
+  phone String [not null]
+  email String [not null]
+  branchName String [not null]
+  address String [not null]
+  district String [not null]
+  city String [not null]
+  googleMapsLink String [not null]
+  idType IdType [not null]
+  idCardNumber String [not null]
+  idCardIssuedDate DateTime [not null]
+  idCardIssuedPlace String [not null]
+  idCardFrontUrl String [not null]
+  idCardBackUrl String [not null]
+  courtPhotoOverview String [not null]
+  courtPhotoSignage String [not null]
+  courtPhotoPlaying String [not null]
+  courtPhotoExterior String [not null]
+  agreedTerms Boolean [not null]
+  agreedAccuracy Boolean [not null]
+  status VerificationStatus [not null, default: 'PENDING']
+  adminNote String
+  reviewedBy String
+  createdAt DateTime [default: `now()`, not null]
+  updatedAt DateTime [default: `now()`, not null]
+  reviewedAt DateTime
+  owner users [not null]
+  reviewer users
+}
+
+Table bank_accounts {
+  id String [pk]
+  ownerId String [not null]
+  bankName String [not null]
+  accountNumber String [not null]
+  accountHolder String [not null]
+  status BankAccountStatus [not null, default: 'PENDING']
+  adminNote String
+  reviewedBy String
+  createdAt DateTime [default: `now()`, not null]
+  verifiedAt DateTime
+  owner users [not null]
+  reviewer users
+  withdrawals owner_withdrawals [not null]
+}
+
+Table owner_wallet_transactions {
+  id String [pk]
+  ownerId String [not null]
+  type OwnerWalletTransactionType [not null]
+  amount Int [not null]
+  bookingId String [unique]
+  withdrawalId String [unique]
+  note String
+  createdAt DateTime [default: `now()`, not null]
+  owner users [not null]
+  booking bookings
+  withdrawal owner_withdrawals
+}
+
+Table owner_withdrawals {
+  id String [pk]
+  ownerId String [not null]
+  bankAccountId String [not null]
+  amount Int [not null]
+  status OwnerWithdrawalStatus [not null, default: 'PENDING']
+  note String
+  adminNote String
+  reviewedBy String
+  reviewedAt DateTime
+  createdAt DateTime [default: `now()`, not null]
+  owner users [not null]
+  bankAccount bank_accounts [not null]
+  reviewer users
+  walletTransaction owner_wallet_transactions
+}
+
+Table notifications {
+  id String [pk]
+  userId String [not null]
+  type String [not null]
+  title String [not null]
+  message String [not null]
+  data Json
+  isRead Boolean [not null, default: false]
+  createdAt DateTime [default: `now()`, not null]
+  user users [not null]
+}
+
+Table system_configs {
+  key String [pk]
+  value Json [not null]
+  updatedBy String
+  updatedAt DateTime [default: `now()`, not null]
+  updater users
+}
+
+Enum UserRole {
+  CUSTOMER
+  OWNER
+  ADMIN
+}
+
+Enum UserStatus {
+  ACTIVE
+  LOCKED
+  PENDING_VERIFICATION
+}
+
+Enum BranchStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+  REJECTED
+  REVISION_REQUESTED
+  DRAFT
+  DELETED
+}
+
+Enum CourtStatus {
+  ACTIVE
+  LOCKED
+}
+
+Enum BookingType {
+  HOURLY
+  EVENT
+  LONG_TERM
+}
+
+Enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+Enum SessionStatus {
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+Enum PaymentMethod {
+  BANK_TRANSFER
+  MOMO
+  ZALOPAY
+  VNPAY
+  SHOPEE_PAY
+}
+
+Enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+Enum ReportReason {
+  WRONG_INFO
+  LOW_QUALITY
+  INAPPROPRIATE
+  OTHER
+}
+
+Enum ReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+Enum LoyaltySource {
+  BOOKING
+  REVIEW
+  BIRTHDAY
+  FIRST_BOOKING
+  REDEEM
+  EXPIRED
+  ADMIN_ADJUST
+}
+
+Enum CustomerTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+Enum OwnerTier {
+  STARTER
+  PARTNER
+  PREMIUM
+  ELITE
+}
+
+Enum OwnerSubscriptionPlan {
+  STARTER
+  PARTNER
+  PREMIUM
+  ELITE
+}
+
+Enum VoucherType {
+  PERCENT
+  FIXED
+}
+
+Enum VoucherStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+}
+
+Enum IdType {
+  CCCD
+  BUSINESS_LICENSE
+}
+
+Enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVISION_REQUESTED
+}
+
+Enum BankAccountStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+Enum OwnerWithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+Enum OwnerWalletTransactionType {
+  BOOKING_EARNING
+  WITHDRAWAL_REQUEST
+  WITHDRAWAL_REJECT
+  SUBSCRIPTION_PURCHASE
+}
+
+Ref: password_history.userId > users.id
+
+Ref: branches.ownerId > users.id
+
+Ref: branches.reviewedBy > users.id
+
+Ref: branch_branding.branchId - branches.id
+
+Ref: courts.branchId > branches.id
+
+Ref: maintenance_slots.courtId > courts.id
+
+Ref: maintenance_slots.createdBy > users.id
+
+Ref: bookings.customerId > users.id
+
+Ref: bookings.courtId > courts.id
+
+Ref: bookings.branchId > branches.id
+
+Ref: bookings.voucherId > vouchers.id
+
+Ref: event_bookings.bookingId - bookings.id
+
+Ref: long_term_bookings.bookingId - bookings.id
+
+Ref: booking_sessions.bookingId > bookings.id
+
+Ref: booking_sessions.courtId > courts.id
+
+Ref: payments.bookingId - bookings.id
+
+Ref: payments.ownerSubscriptionUserId > users.id
+
+Ref: reviews.bookingId - bookings.id
+
+Ref: reviews.customerId > users.id
+
+Ref: reviews.branchId > branches.id
+
+Ref: reviews.hiddenBy > users.id
+
+Ref: reports.branchId > branches.id
+
+Ref: reports.customerId > users.id
+
+Ref: reports.resolvedBy > users.id
+
+Ref: loyalty_points_log.userId > users.id
+
+Ref: loyalty_points_log.bookingId > bookings.id
+
+Ref: customer_tiers.userId - users.id
+
+Ref: owner_tiers.userId - users.id
+
+Ref: vouchers.branchId > branches.id
+
+Ref: vouchers.createdBy > users.id
+
+Ref: voucher_usages.voucherId > vouchers.id
+
+Ref: voucher_usages.bookingId > bookings.id
+
+Ref: owner_verifications.ownerId - users.id
+
+Ref: owner_verifications.reviewedBy - users.id
+
+Ref: bank_accounts.ownerId > users.id
+
+Ref: bank_accounts.reviewedBy > users.id
+
+Ref: owner_wallet_transactions.ownerId > users.id
+
+Ref: owner_wallet_transactions.bookingId - bookings.id
+
+Ref: owner_wallet_transactions.withdrawalId - owner_withdrawals.id
+
+Ref: owner_withdrawals.ownerId > users.id
+
+Ref: owner_withdrawals.bankAccountId > bank_accounts.id
+
+Ref: owner_withdrawals.reviewedBy > users.id
+
+Ref: notifications.userId > users.id
+
+Ref: system_configs.updatedBy > users.id

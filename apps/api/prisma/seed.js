@@ -624,9 +624,106 @@ async function main() {
       completedAt: pendingReviewDate,
     },
   });
-  console.log(
-    `Pending review booking: ${pendingReviewBookingId} (customer@courtly.vn, tab Hoàn thành → Đánh giá)`,
-  );
+  console.log(`Pending review booking: ${pendingReviewBookingId} (customer@courtly.vn, tab Hoàn thành → Đánh giá)`);
+
+  // ─── Event Booking Demo ────────────────────────────
+  const eventBookingId = '00000000-0000-0000-1000-000000000201';
+  const eventDate = new Date();
+  eventDate.setDate(eventDate.getDate() + 7); // Next week
+  await db.booking.upsert({
+    where: { id: eventBookingId },
+    update: {},
+    create: {
+      id: eventBookingId,
+      customerId: customer.id,
+      courtId: courts1[0].id,
+      branchId: branch1.id,
+      bookingType: 'EVENT',
+      date: eventDate,
+      startTime: timeVal('08:00'),
+      endTime: timeVal('12:00'),
+      totalAmount: 1000000,
+      serviceFee: 50000,
+      finalAmount: 1050000,
+      status: 'CONFIRMED',
+    },
+  });
+
+  await db.eventBooking.upsert({
+    where: { bookingId: eventBookingId },
+    update: {},
+    create: {
+      bookingId: eventBookingId,
+      eventName: 'Giải Cầu Lông Giao Lưu Nội Bộ',
+      numParticipants: 20,
+      numCourts: 2,
+      description: 'Giải đấu nhỏ cho các thành viên trong công ty giao lưu.',
+    },
+  });
+  console.log('Event booking demo: created');
+
+  // ─── Long-term Booking Demo ────────────────────────
+  const longTermBookingId = '00000000-0000-0000-1000-000000000301';
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() + 1);
+  const endDate = new Date();
+  endDate.setMonth(endDate.getMonth() + 1);
+
+  await db.booking.upsert({
+    where: { id: longTermBookingId },
+    update: {},
+    create: {
+      id: longTermBookingId,
+      customerId: customer.id,
+      courtId: courts1[1].id,
+      branchId: branch1.id,
+      bookingType: 'LONG_TERM',
+      startTime: timeVal('19:00'),
+      endTime: timeVal('21:00'),
+      totalAmount: 3200000,
+      discountAmount: 320000,
+      finalAmount: 2880000,
+      status: 'CONFIRMED',
+    },
+  });
+
+  await db.longTermBooking.upsert({
+    where: { bookingId: longTermBookingId },
+    update: {},
+    create: {
+      bookingId: longTermBookingId,
+      weekdays: [1, 3, 5], // T2, T4, T6
+      durationMonths: 1,
+      discountPercent: 10,
+      startDate: startDate,
+      endDate: endDate,
+    },
+  });
+
+  // Generate sessions for 1 week as demo
+  for (let i = 0; i < 3; i++) {
+    const sessionDate = new Date(startDate);
+    sessionDate.setDate(sessionDate.getDate() + (i * 2));
+    await db.bookingSession.upsert({
+      where: {
+        courtId_date_startTime: {
+          courtId: courts1[1].id,
+          date: sessionDate,
+          startTime: timeVal('19:00'),
+        },
+      },
+      update: {},
+      create: {
+        bookingId: longTermBookingId,
+        courtId: courts1[1].id,
+        date: sessionDate,
+        startTime: timeVal('19:00'),
+        endTime: timeVal('21:00'),
+        status: 'CONFIRMED',
+      },
+    });
+  }
+  console.log('Long-term booking demo: created with sessions');
 
   // ─── Owner tier (for service fee calculation) ────────
   await db.ownerTierRecord.upsert({

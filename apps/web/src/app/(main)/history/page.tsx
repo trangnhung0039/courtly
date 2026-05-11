@@ -331,10 +331,15 @@ function HistoryListInner() {
                           <div className="flex items-center gap-1.5 shrink-0">
                             {b.status === 'COMPLETED' && !b.has_review && (
                               <span className="text-[10px] sm:text-xs font-semibold text-primary bg-primary-light/45 px-2 py-0.5 rounded-full whitespace-nowrap">
-                                Chưa đánh giá
+                                Đánh giá ngay
                               </span>
                             )}
-                            {b.status === 'COMPLETED' && b.has_review && (
+                            {b.status === 'CONFIRMED' && !b.has_review && (
+                                <span className="text-[10px] sm:text-xs font-semibold text-grey-500 bg-grey-100 px-2 py-0.5 rounded-full whitespace-nowrap">
+                                  Chờ đánh giá
+                                </span>
+                            )}
+                            {b.has_review && (
                               <span className="text-[10px] sm:text-xs font-medium text-grey-600 whitespace-nowrap">
                                 Đã đánh giá
                               </span>

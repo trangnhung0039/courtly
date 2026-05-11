@@ -10,6 +10,7 @@ const reviewRatingFields = {
     .string()
     .max(500, 'Nhận xét tối đa 500 ký tự')
     .optional(),
+  images: z.array(z.string().url()).optional(),
 };
 
 /** POST /bookings/:id/review */

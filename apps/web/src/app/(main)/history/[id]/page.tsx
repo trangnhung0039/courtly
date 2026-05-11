@@ -8,6 +8,7 @@ import { ArrowLeft, SpinnerGap, Star, CalendarBlank, Clock, MapPin, Tag, Racquet
 import { api } from '@/lib/api';
 import { toast } from '@/hooks/use-toast';
 import { formatVnd, getHours, WEEKDAY_LABELS } from '@/lib/booking-utils';
+import { PhotoUploader } from '@/components/photo-uploader';
 
 interface BookingDetail {
   id: string;
@@ -51,6 +52,7 @@ interface BookingDetail {
     id: string;
     rating: number;
     comment: string | null;
+    images?: string[] | null;
     created_at: string;
   } | null;
   created_at: string;
@@ -151,6 +153,7 @@ export default function HistoryDetailPage({ params }: { params: Promise<{ id: st
   const [loading, setLoading] = useState(true);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
+  const [images, setImages] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -180,9 +183,10 @@ export default function HistoryDetailPage({ params }: { params: Promise<{ id: st
     e.preventDefault();
     if (!booking) return;
     setSubmitting(true);
-    const body: { rating: number; comment?: string } = { rating };
+    const body: { rating: number; comment?: string; images?: string[] } = { rating };
     const trimmed = comment.trim();
     if (trimmed) body.comment = trimmed;
+    if (images.length > 0) body.images = images;
 
     const res = await api(`/api/v1/bookings/${booking.id}/review`, {
       method: 'POST',
@@ -195,7 +199,7 @@ export default function HistoryDetailPage({ params }: { params: Promise<{ id: st
       if (code === 'ALREADY_REVIEWED') {
         toast.error('Bạn đã đánh giá booking này rồi');
       } else if (code === 'NOT_COMPLETED') {
-        toast.error('Chỉ có thể đánh giá sau khi booking hoàn thành');
+        toast.error('Chỉ có thể đánh giá sau khi booking hoàn thành thời gian chơi');
       } else {
         toast.error(json.error?.message ?? 'Gửi đánh giá thất bại');
       }
@@ -210,6 +214,7 @@ export default function HistoryDetailPage({ params }: { params: Promise<{ id: st
       setBooking(rj.data);
     }
     setComment('');
+    setImages([]);
     setSubmitting(false);
   }
 
@@ -248,7 +253,16 @@ export default function HistoryDetailPage({ params }: { params: Promise<{ id: st
     return null;
   }
 
-  const canReview = booking.status === 'COMPLETED' && !booking.review;
+  const now = new Date();
+  const bookingDate = booking.date ? new Date(booking.date) : new Date();
+  const bookingEnd = new Date(bookingDate);
+  if (booking.end_time) {
+    const [h, m] = booking.end_time.split(':').map(Number);
+    bookingEnd.setHours(h, m, 0, 0);
+  }
+  const isPast = now > bookingEnd;
+
+  const canReview = (booking.status === 'COMPLETED' || (booking.status === 'CONFIRMED' && isPast)) && !booking.review;
   const canCancel = booking.status === 'PENDING' || booking.status === 'CONFIRMED';
   const hours =
     booking.start_time && booking.end_time
@@ -490,6 +504,15 @@ export default function HistoryDetailPage({ params }: { params: Promise<{ id: st
               {booking.review.comment && (
                 <p className="text-sm text-grey-700 whitespace-pre-wrap leading-relaxed">{booking.review.comment}</p>
               )}
+              {booking.review.images && booking.review.images.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 mt-2">
+                  {booking.review.images.map((img, i) => (
+                    <div key={i} className="relative aspect-square rounded-xl overflow-hidden border border-grey-50">
+                      <img src={img} alt={`Review photo ${i + 1}`} className="w-full h-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              )}
               <p className="text-xs text-grey-400">
                 {new Date(booking.review.created_at).toLocaleString('vi-VN')}
               </p>
@@ -552,6 +575,14 @@ export default function HistoryDetailPage({ params }: { params: Promise<{ id: st
                 />
                 <p className="text-xs text-grey-400 mt-1">{comment.length}/500</p>
               </div>
+
+              <PhotoUploader
+                label="Ảnh minh họa"
+                value={images}
+                onChange={setImages}
+                maxPhotos={5}
+                description="Tải lên tối đa 5 ảnh thực tế của sân"
+              />
 
               <button
                 type="submit"

@@ -28,4 +28,4 @@ echo "Pushing schema to database..."
 pnpm --filter @courtly/api db:push
 
 echo "Starting all apps..."
-pnpm dev
+pnpm dev:apps

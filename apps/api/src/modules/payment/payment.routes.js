@@ -44,6 +44,13 @@ paymentRoutes.post(
   ctrl.createPayment,
 );
 
+paymentRoutes.post(
+  '/:bookingId/mock-confirm',
+  authenticate,
+  authorize('CUSTOMER'),
+  ctrl.confirmMockPayment,
+);
+
 paymentRoutes.get(
   '/:bookingId/status',
   authenticate,

@@ -165,6 +165,7 @@ function formatBookingDetail(booking) {
         id: booking.review.id,
         rating: booking.review.rating,
         comment: booking.review.comment ?? null,
+        images: booking.review.images,
         created_at: booking.review.createdAt.toISOString(),
       }
       : null,

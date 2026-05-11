@@ -31,6 +31,18 @@ export async function createPayment(req, res, next) {
   }
 }
 
+export async function confirmMockPayment(req, res, next) {
+  try {
+    const data = await paymentService.confirmMockPayment(
+      req.user.sub,
+      req.params.bookingId,
+    );
+    res.json({ data });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function handleWebhook(req, res, next) {
   try {
     const headerSecrets = sepayIpnSecretValuesFromRequest(req);

@@ -77,6 +77,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   const [submitting, setSubmitting] = useState(false);
   const [redirectingToSePay, setRedirectingToSePay] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
+  const [mockPaymentData, setMockPaymentData] = useState<any>(null);
 
   useEffect(() => {
     setPortalReady(true);
@@ -154,6 +155,18 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
         return;
       }
 
+      if (json.data?.status === 'COMPLETED') {
+        toast.success('Thanh toán thành công');
+        router.push(`/booking/${bookingId}/success`);
+        return;
+      }
+
+      if (json.data?.is_mock) {
+        setMockPaymentData(json.data);
+        setSubmitting(false);
+        return;
+      }
+
       const checkout = json.data?.checkout as SePayCheckoutPayload | undefined;
       if (checkout?.action && checkout.fields && Object.keys(checkout.fields).length > 0) {
         setRedirectingToSePay(true);
@@ -177,6 +190,27 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
     }
   }
 
+  async function handleConfirmMock() {
+    if (!mockPaymentData) return;
+    setSubmitting(true);
+    try {
+      const res = await api(`/api/v1/payments/${bookingId}/mock-confirm`, {
+        method: 'POST',
+      });
+      if (res.ok) {
+        toast.success('Xác nhận thanh toán giả lập thành công');
+        router.push(`/booking/${bookingId}/success`);
+      } else {
+        const json = await res.json();
+        toast.error(json.error?.message ?? 'Xác nhận thất bại');
+      }
+    } catch {
+      toast.error('Lỗi kết nối');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex justify-center py-20">
@@ -190,6 +224,77 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   const voucherDiscount = voucher?.discountAmount ?? 0;
   const pointsDiscount = pointsToUse * 100;
   const finalAmount = Math.max(0, booking.total_amount - voucherDiscount - pointsDiscount);
+
+  if (mockPaymentData && mockPaymentData.mock_bank_info) {
+    const bank = mockPaymentData.mock_bank_info;
+    const amount = mockPaymentData.amount;
+    const desc = `THANH TOAN BOOKING ${bookingId.slice(0, 8).toUpperCase()}`;
+    const qrUrl = `https://img.vietqr.io/image/970418-${bank.account_number}-compact.png?amount=${amount}&addInfo=${encodeURIComponent(desc)}&accountName=${encodeURIComponent(bank.account_holder)}`;
+
+    return (
+      <div className="flex flex-col gap-6 max-w-2xl mx-auto py-10 px-4">
+        <div className="bg-white rounded-3xl border-2 border-primary/20 p-8 shadow-xl flex flex-col items-center text-center gap-6">
+          <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+            <ShieldCheck size={36} weight="fill" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-grey-900">Giả lập thanh toán</h1>
+            <p className="text-grey-500 mt-2">Vui lòng quét mã QR hoặc chuyển khoản đúng thông tin dưới đây để hoàn tất đặt sân.</p>
+          </div>
+
+          <div className="w-full bg-grey-50 rounded-2xl p-6 flex flex-col gap-4 text-left border border-grey-100">
+            <div className="flex justify-between items-center pb-3 border-b border-grey-200">
+              <span className="text-sm text-grey-500">Số tiền</span>
+              <span className="text-xl font-bold text-primary tabular-nums">{formatVnd(amount)}</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-grey-400 uppercase font-bold tracking-wider">Ngân hàng</span>
+                <span className="font-semibold text-grey-800">{bank.bank_name}</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-grey-400 uppercase font-bold tracking-wider">Số tài khoản</span>
+                <span className="font-mono font-bold text-lg text-grey-900">{bank.account_number}</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-grey-400 uppercase font-bold tracking-wider">Chủ tài khoản</span>
+                <span className="font-semibold text-grey-800 uppercase">{bank.account_holder}</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-grey-400 uppercase font-bold tracking-wider">Nội dung</span>
+                <span className="font-semibold text-primary">{desc}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative group">
+            <div className="absolute -inset-1 bg-gradient-to-r from-primary to-primary-pressed rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
+            <div className="relative bg-white p-4 rounded-xl border border-grey-100 shadow-sm">
+              <img src={qrUrl} alt="VietQR" className="w-48 h-48 md:w-56 md:h-56" />
+            </div>
+          </div>
+
+          <div className="flex flex-col w-full gap-3 mt-4">
+            <button
+              onClick={handleConfirmMock}
+              disabled={submitting}
+              className="h-14 rounded-2xl bg-primary text-white font-bold text-lg hover:bg-primary-pressed transition-all active:scale-[0.98] disabled:opacity-50 shadow-lg shadow-primary/20 flex items-center justify-center gap-2"
+            >
+              {submitting ? <SpinnerGap size={24} className="animate-spin" /> : 'Tôi đã chuyển khoản'}
+            </button>
+            <button
+              onClick={() => setMockPaymentData(null)}
+              disabled={submitting}
+              className="h-12 rounded-2xl bg-white text-grey-500 font-bold hover:bg-grey-50 transition-all active:scale-[0.98]"
+            >
+              Hủy và chọn lại phương thức
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const maxPointsVnd = Math.max(0, booking.total_amount - voucherDiscount);
   const maxPointsRedeemable = Math.floor(maxPointsVnd / 100);
   const hours = getHours(booking.start_time, booking.end_time);

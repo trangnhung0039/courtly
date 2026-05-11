@@ -650,6 +650,75 @@ export async function createPayment(customerId, bookingId, body) {
       0,
       fullBooking.discountAmount - pointsDiscount,
     );
+
+    const isMock = env.SEPAY_MERCHANT_ID === 'MOCK';
+    if (paymentRow.amount === 0 || isMock) {
+      const fullPayment = await db.payment.findUnique({
+        where: { id: paymentRow.id },
+        include: {
+          booking: {
+            include: {
+              court: { select: { id: true, name: true } },
+              branch: {
+                select: { id: true, name: true, ownerId: true },
+              },
+              customer: {
+                select: { id: true, fullName: true, email: true },
+              },
+            },
+          },
+        },
+      });
+
+      if (paymentRow.amount === 0) {
+        if (fullPayment && fullPayment.status === 'PENDING') {
+          await handlePaymentSuccess(
+            fullPayment,
+            { reference: 'FULL_DISCOUNT' },
+          );
+        }
+
+        return {
+          payment_id: paymentRow.id,
+          booking_id: bookingId,
+          method: paymentRow.method,
+          amount: paymentRow.amount,
+          original_amount: fullBooking.totalAmount,
+          voucher_discount: voucherDiscount,
+          points_discount: pointsDiscount,
+          status: 'COMPLETED',
+          message: 'Thanh toán thành công',
+        };
+      }
+
+      // If isMock and amount > 0, return owner bank details
+      const ownerBank = await db.bankAccount.findFirst({
+        where: { ownerId: fullBooking.branch.ownerId, status: 'VERIFIED' },
+        orderBy: { createdAt: 'desc' },
+      }) || await db.bankAccount.findFirst({
+        where: { ownerId: fullBooking.branch.ownerId },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      return {
+        payment_id: paymentRow.id,
+        booking_id: bookingId,
+        method: paymentRow.method,
+        amount: paymentRow.amount,
+        original_amount: fullBooking.totalAmount,
+        voucher_discount: voucherDiscount,
+        points_discount: pointsDiscount,
+        status: 'PENDING',
+        is_mock: true,
+        mock_bank_info: ownerBank ? {
+          bank_name: ownerBank.bankName,
+          account_number: ownerBank.accountNumber,
+          account_holder: ownerBank.accountHolder,
+        } : null,
+        message: 'Vui lòng thực hiện chuyển khoản giả lập để hoàn tất',
+      };
+    }
+
     return buildSepayCheckoutResponse({
       customerId,
       bookingId,
@@ -750,6 +819,45 @@ export async function createPayment(customerId, bookingId, body) {
     };
   });
 
+  const isMock = env.SEPAY_MERCHANT_ID === 'MOCK';
+  if (result.finalAmount === 0 || isMock) {
+    const fullPayment = await db.payment.findUnique({
+      where: { id: result.payment.id },
+      include: {
+        booking: {
+          include: {
+            court: { select: { id: true, name: true } },
+            branch: {
+              select: { id: true, name: true, ownerId: true },
+            },
+            customer: {
+              select: { id: true, fullName: true, email: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (fullPayment) {
+      await handlePaymentSuccess(
+        fullPayment,
+        { reference: isMock ? `MOCK_TX_${Date.now()}` : 'FULL_DISCOUNT' },
+      );
+    }
+
+    return {
+      payment_id: result.payment.id,
+      booking_id: bookingId,
+      method,
+      amount: result.finalAmount,
+      original_amount: booking.totalAmount,
+      voucher_discount: result.voucherDiscount,
+      points_discount: result.pointsDiscount,
+      status: 'COMPLETED',
+      message: isMock ? 'Thanh toán giả lập thành công' : 'Thanh toán thành công',
+    };
+  }
+
   return buildSepayCheckoutResponse({
     customerId,
     bookingId,
@@ -760,6 +868,47 @@ export async function createPayment(customerId, bookingId, body) {
     voucherDiscount: result.voucherDiscount,
     pointsDiscount: result.pointsDiscount,
   });
+}
+
+export async function confirmMockPayment(customerId, bookingId) {
+  const isMock = env.SEPAY_MERCHANT_ID === 'MOCK';
+  if (!isMock) {
+    throw new AppError('Chức năng này chỉ khả dụng trong môi trường giả lập', 403, 'FORBIDDEN');
+  }
+
+  const payment = await db.payment.findFirst({
+    where: {
+      bookingId,
+      status: 'PENDING',
+    },
+    include: {
+      booking: {
+        include: {
+          court: { select: { id: true, name: true } },
+          branch: {
+            select: { id: true, name: true, ownerId: true },
+          },
+          customer: {
+            select: { id: true, fullName: true, email: true },
+          },
+        },
+      },
+    },
+  });
+
+  if (!payment) {
+    throw new AppError('Không tìm thấy giao dịch thanh toán chờ xử lý', 404, 'NOT_FOUND');
+  }
+
+  if (payment.booking?.customerId !== customerId) {
+    throw new AppError('Bạn không có quyền thực hiện hành động này', 403, 'FORBIDDEN');
+  }
+
+  await handlePaymentSuccess(payment, {
+    reference: `MOCK_CONFIRM_${Date.now()}`,
+  });
+
+  return { message: 'Xác nhận thanh toán giả lập thành công' };
 }
 
 // ─── SePay IPN (webhook) ─────────────────────────────────
@@ -1134,9 +1283,8 @@ async function handlePaymentSuccess(payment, webhookData, sepayOrderId = null) {
       },
     });
 
-    if (booking.status === 'COMPLETED') {
-      await creditOwnerBookingEarning(tx, booking);
-    }
+    // Credit owner wallet immediately upon payment success (Escrow simulation/direct)
+    await creditOwnerBookingEarning(tx, booking);
   });
 
   const startStr = extractTime(booking.startTime);

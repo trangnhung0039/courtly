@@ -10,7 +10,7 @@ function isPublicPath(pathname: string) {
   return false;
 }
 
-export function proxy(request: NextRequest) {
+export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasRefreshToken = request.cookies.has('courtly_rt_web');
 

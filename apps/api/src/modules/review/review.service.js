@@ -6,7 +6,7 @@ import { invalidateBranchCaches } from '../branch/branch.service.js';
 const REVIEW_POINTS = 5;
 const POINTS_EXPIRY_MONTHS = 12;
 
-export async function createReview(customerId, { booking_id, rating, comment }) {
+export async function createReview(customerId, { booking_id, rating, comment, images }) {
   const booking = await db.booking.findUnique({
     where: { id: booking_id },
     include: {
@@ -26,11 +26,23 @@ export async function createReview(customerId, { booking_id, rating, comment }) 
   }
 
   if (booking.status !== 'COMPLETED') {
-    throw new AppError(
-      'Chỉ có thể đánh giá sau khi booking hoàn thành',
-      400,
-      'NOT_COMPLETED',
+    const now = new Date();
+    const date = booking.date ?? booking.completedAt ?? booking.createdAt;
+    const bookingEnd = new Date(date);
+    bookingEnd.setUTCHours(
+      booking.endTime.getUTCHours(),
+      booking.endTime.getUTCMinutes(),
+      0,
+      0,
     );
+
+    if (booking.status !== 'CONFIRMED' || bookingEnd > now) {
+      throw new AppError(
+        'Chỉ có thể đánh giá sau khi booking hoàn thành thời gian chơi',
+        400,
+        'NOT_COMPLETED',
+      );
+    }
   }
 
   const existingReview = await db.review.findUnique({
@@ -56,6 +68,7 @@ export async function createReview(customerId, { booking_id, rating, comment }) 
         branchId,
         rating,
         comment: comment ?? null,
+        images: images ?? [],
       },
     });
 
@@ -164,6 +177,7 @@ export async function listBranchReviews(branchId, { page = 1, limit = 20, sort =
     customer_avatar: r.customer.avatarUrl,
     rating: r.rating,
     comment: r.comment,
+    images: r.images,
     created_at: r.createdAt.toISOString(),
   }));
 
@@ -195,6 +209,7 @@ export async function listMyReviews(customerId, { page = 1, limit = 20 }) {
     branch_name: r.branch.name,
     rating: r.rating,
     comment: r.comment,
+    images: r.images,
     is_hidden: r.isHidden,
     created_at: r.createdAt.toISOString(),
   }));

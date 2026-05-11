@@ -2,6 +2,10 @@ generator client {
   provider = "prisma-client-js"
 }
 
+generator dbml {
+  provider = "prisma-dbml-generator"
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -462,6 +466,7 @@ model Review {
   branchId   String   @map("branch_id") @db.Uuid
   rating     Int      @db.SmallInt
   comment    String?  @db.VarChar(500)
+  images     String[] @default([]) @db.Text
   isHidden   Boolean  @default(false) @map("is_hidden")
   hiddenBy   String?  @map("hidden_by") @db.Uuid
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()

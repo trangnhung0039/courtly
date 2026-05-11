@@ -309,6 +309,14 @@ export async function getSchedule(branchId, courtId, dateStr) {
       return { start: slot.start, end: slot.end, status: 'maintenance', price: null };
     }
 
+    const todayStr = now.toISOString().split('T')[0];
+    const isToday = targetDate === todayStr;
+    const nowTimeStr = extractTime(now);
+
+    if (isToday && slot.start < nowTimeStr) {
+      return { start: slot.start, end: slot.end, status: 'unavailable', price: null };
+    }
+
     let booked = false;
     let pending = false;
     for (const block of occupancyBlocks) {
